@@ -27,6 +27,10 @@ export class AuthCapabilities {
 	@Field(() => Boolean)
 	smsVerification!: boolean;
 
+	/** whether an address can actually be mailed; false hides the whole flow */
+	@Field(() => Boolean)
+	emailVerification!: boolean;
+
 	@Field(() => Boolean)
 	telegramLogin!: boolean;
 

@@ -40,6 +40,12 @@ function build(
 		}),
 		latestStatusFor: jest.fn().mockResolvedValue(opts.latestApplicationStatus ?? 'PENDING'),
 	};
+	/* signup fires the confirmation mail and deliberately ignores its
+	   outcome, so the stub records the call and resolves */
+	const emailVerificationService: any = {
+		sendVerification: jest.fn().mockResolvedValue(true),
+		available: true,
+	};
 	const svc = new MemberService(
 		memberModel,
 		followModel,
@@ -48,8 +54,9 @@ function build(
 		{} as any,
 		verificationService,
 		agentApplicationService,
+		emailVerificationService,
 	);
-	return { svc, memberModel, authService, verificationService, agentApplicationService };
+	return { svc, memberModel, authService, verificationService, agentApplicationService, emailVerificationService };
 }
 
 const input = (over: any = {}) => ({
