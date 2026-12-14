@@ -32,6 +32,7 @@ import { Follower, Following, MeFollowed } from '../../libs/dto/member/follow/fo
 import { lookupAuthMemberLiked } from '../../libs/config';
 import { normaliseEmail, normalisePhone } from '../../libs/phone';
 import { VerificationService } from '../verification/verification.service';
+import { EmailVerificationService } from '../verification/emailVerification.service';
 
 /**
  * Which unique value a Mongo duplicate-key error (E11000) collided on, as
@@ -57,6 +58,7 @@ export class MemberService {
 		private likeService: LikeService,
 		private verificationService: VerificationService,
 		private agentApplicationService: AgentApplicationService,
+		private emailVerificationService: EmailVerificationService,
 	) {}
 	/**
 	 * Create an account.
@@ -133,6 +135,21 @@ export class MemberService {
 				businessRegistrationNumber: undefined,
 				...(email ? { memberEmail: email, memberEmailVerified: false } : {}),
 			});
+
+			/*
+			 * Confirm the address, without holding up the registration.
+			 *
+			 * Not awaited for its outcome: a provider outage, or no mail
+			 * provider configured at all, must not fail a signup that was
+			 * otherwise valid. The flag stays false and the member can ask
+			 * for the link again from their profile. The service logs what
+			 * happened; nothing here pretends a mail was sent.
+			 */
+			if (email) {
+				void this.emailVerificationService
+					.sendVerification(result._id, email)
+					.catch(() => undefined);
+			}
 
 			if (wantsAgent) {
 				/*

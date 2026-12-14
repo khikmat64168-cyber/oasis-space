@@ -1,6 +1,7 @@
 import { Mutation, Resolver, Query, Args, Context } from '@nestjs/graphql';
 import { MemberService } from './member.service';
-import { UseGuards, UsePipes, ValidationPipe } from '@nestjs/common';
+import { EmailVerificationService } from '../verification/emailVerification.service';
+import { BadRequestException, UseGuards, UsePipes, ValidationPipe } from '@nestjs/common';
 import {
 	AgentsInquiry,
 	LoginInput,
@@ -38,6 +39,7 @@ export class MemberResolver {
 	constructor(
 		private readonly memberService: MemberService,
 		private readonly refreshService: RefreshService,
+		private readonly emailVerificationService: EmailVerificationService,
 	) {}
 
 	/**
@@ -92,6 +94,22 @@ export class MemberResolver {
 		const member = await this.memberService.login(input);
 		await this.startSession(member, context);
 		return member;
+	}
+
+	/**
+	 * Ask for the confirmation link again.
+	 *
+	 * Behind the guard: it sends to whatever address is on the signed-in
+	 * member, never to one supplied by the caller, so it cannot be used to
+	 * mail a stranger. The service keeps a one-a-minute gap per address.
+	 */
+	@UseGuards(AuthGuard)
+	@Mutation(() => Boolean)
+	public async resendEmailVerification(@AuthMember() authMember: Member): Promise<boolean> {
+		console.log('Mutation: resendEmailVerification');
+		if (!authMember.memberEmail) throw new BadRequestException('NO_EMAIL_ON_ACCOUNT');
+		if (authMember.memberEmailVerified) return true;
+		return await this.emailVerificationService.sendVerification(authMember._id, authMember.memberEmail);
 	}
 
 	@UseGuards(AuthGuard)
